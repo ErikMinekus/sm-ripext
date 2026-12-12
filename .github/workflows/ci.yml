@@ -9,8 +9,6 @@ jobs:
   build:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: ${{ startsWith(github.ref, 'refs/tags/') && 'write' || 'read' }}
     strategy:
       fail-fast: false
       matrix:
@@ -64,16 +62,41 @@ jobs:
           python3 ../configure.py --enable-optimize --targets=${{ matrix.target-archs }} ${BREAKPAD_FLAGS}
           ambuild
 
-      - name: Package & Publish on Tag
+      - name: Upload Release Archive Artifact
         if: startsWith(github.ref, 'refs/tags/')
         working-directory: extension/build/package
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           VERSION="${GITHUB_REF_NAME}"
           PLATFORM=$([ "${RUNNER_OS}" = "Linux" ] && echo "linux" || echo "windows")
           ARCHIVE="sm-ripext-${VERSION}-${PLATFORM}.zip"
           7z a "../../../${ARCHIVE}" ./*
-          gh release create "${VERSION}" "../../../${ARCHIVE}" --generate-notes || \
-            gh release upload "${VERSION}" "../../../${ARCHIVE}" --clobber
+
+      - name: Store Release Artifact
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ runner.os }}
+          path: sm-ripext-*.zip
+
+  release:
+    name: Publish Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Release Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          gh release create "${VERSION}" ./*.zip --generate-notes || \
+            gh release upload "${VERSION}" ./*.zip --clobber
