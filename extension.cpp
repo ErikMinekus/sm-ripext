@@ -285,10 +285,16 @@ bool RipExt::SDK_OnLoad(char *error, size_t maxlength, [[maybe_unused]] bool lat
 	{
 		curl_multi_cleanup(g_Curl);
 		g_Curl = nullptr;
+		if (g_CurlShare != nullptr)
+		{
+			curl_share_cleanup(g_CurlShare);
+			g_CurlShare = nullptr;
+		}
 		curl_global_cleanup();
 		smutils->Format(error, maxlength, "Could not initialize libuv event loop.");
 		return false;
 	}
+
 	uv_timer_init(g_Loop, &g_Timeout);
 	uv_async_init(g_Loop, &g_AsyncPerformRequests, &AsyncPerformRequests);
 	uv_async_init(g_Loop, &g_AsyncStopLoop, &AsyncStopLoop);

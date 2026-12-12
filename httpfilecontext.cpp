@@ -65,14 +65,12 @@ HTTPFileContext::~HTTPFileContext()
 
 bool HTTPFileContext::InitCurl()
 {
-	if (IsUnsafeGamePath(path))
+	char realpath[PLATFORM_MAX_PATH];
+	if (!ResolveSafeGamePath(path, realpath, sizeof(realpath)))
 	{
 		smutils->LogError(myself, "Rejected unsafe file path: %s", path.c_str());
 		return false;
 	}
-
-	char realpath[PLATFORM_MAX_PATH];
-	smutils->BuildPath(Path_Game, realpath, sizeof(realpath), "%s", path.c_str());
 
 	curl = curl_easy_init();
 	if (curl == nullptr)
