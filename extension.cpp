@@ -133,6 +133,11 @@ static int CurlSocketCallback(CURL * /*curl*/, curl_socket_t socket, int action,
 		case CURL_POLL_OUT:
 		case CURL_POLL_INOUT:
 			context = socketdata ? static_cast<CurlContext *>(socketdata) : new CurlContext(socket);
+			if (!context->initialized)
+			{
+				context->Destroy();
+				return -1;
+			}
 			curl_multi_assign(g_Curl, socket, context);
 
 			if (action != CURL_POLL_IN)
