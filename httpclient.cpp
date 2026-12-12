@@ -23,6 +23,11 @@
 #include "httprequestcontext.h"
 #include "httpfilecontext.h"
 
+HTTPClient::~HTTPClient()
+{
+	SecureClearHeaderMap(this->headers);
+}
+
 const std::string HTTPClient::BuildURL(std::string_view endpoint) const
 {
 	std::string url(this->baseURL);

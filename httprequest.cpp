@@ -31,7 +31,11 @@ HTTPRequest::HTTPRequest(std::string_view url) : url(url)
 
 HTTPRequest::~HTTPRequest()
 {
+	SecureClearString(username);
 	SecureClearString(password);
+	SecureClearString(formData);
+	SecureClearString(query);
+	SecureClearHeaderMap(headers);
 }
 
 void HTTPRequest::Perform(const char *method, json_t *data, IChangeableForward *forward, cell_t value)

@@ -28,6 +28,7 @@ class HTTPClient
 {
 public:
 	HTTPClient(const char *baseURL) : baseURL(baseURL) {}
+	~HTTPClient();
 
 	const std::string BuildURL(std::string_view endpoint) const;
 

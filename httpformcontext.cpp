@@ -132,9 +132,11 @@ HTTPFormContext::~HTTPFormContext()
 		curl = nullptr;
 	}
 
-	curl_slist_free_all(headers);
+	SecureFreeHeaders(headers);
 	free(response.body);
+	SecureClearString(username);
 	SecureClearString(password);
+	SecureClearString(formData);
 }
 
 bool HTTPFormContext::InitCurl()
@@ -163,9 +165,13 @@ bool HTTPFormContext::InitCurl()
 	curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
 #endif
 
-	// Explicitly enforce TLS peer and hostname certificate verification
+	// Explicitly enforce TLS peer/hostname verification and best-effort certificate revocation checking
 	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
 	curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+#ifdef CURLSSLOPT_REVOKE_BEST_EFFORT
+	curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_REVOKE_BEST_EFFORT);
+#endif
+
 	if (g_RipExt.hasCaBundle)
 	{
 		curl_easy_setopt(curl, CURLOPT_CAINFO, g_RipExt.caBundlePath);

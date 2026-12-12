@@ -44,7 +44,7 @@ private:
 	struct HTTPResponse response;
 
 	const std::string url;
-	const std::string formData;
+	std::string formData;
 	struct curl_slist *headers;
 	IChangeableForward *forward;
 	cell_t value;
@@ -55,7 +55,7 @@ private:
 	curl_off_t maxSendSpeed;
 	curl_off_t maxRecvSpeed;
 	bool useBasicAuth;
-	const std::string username;
+	std::string username;
 	std::string password;
 };
 

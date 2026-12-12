@@ -70,7 +70,30 @@ inline void SecureClearBuffer(void *ptr, size_t len)
 	}
 }
 
-// Reject empty paths, leading path separators, drive-letter prefixes, and '..' directory traversal segments
+// Zero-wipe all stored header values in an HTTPHeaderMap before destruction
+inline void SecureClearHeaderMap(HTTPHeaderMap &headers)
+{
+	for (HTTPHeaderMap::iterator iter = headers.iter(); !iter.empty(); iter.next())
+	{
+		SecureClearString(iter->value);
+	}
+	headers.clear();
+}
+
+// Zero-wipe every string node in a libcurl header slist before freeing it
+inline void SecureFreeHeaders(struct curl_slist *headers)
+{
+	for (struct curl_slist *node = headers; node != nullptr; node = node->next)
+	{
+		if (node->data != nullptr)
+		{
+			SecureClearBuffer(node->data, strlen(node->data));
+		}
+	}
+	curl_slist_free_all(headers);
+}
+
+// Reject empty paths, leading separators, colons/NTFS streams, trailing dots/spaces, and '..' traversal segments
 inline bool IsUnsafeGamePath(std::string_view path)
 {
 	if (path.empty())
@@ -78,8 +101,8 @@ inline bool IsUnsafeGamePath(std::string_view path)
 		return true;
 	}
 
-	// Reject leading path separators or Windows drive-letter prefixes (e.g. "C:\...")
-	if (path.front() == '/' || path.front() == '\\' || (path.size() >= 2 && path[1] == ':'))
+	// Reject leading path separators or any colon (Windows drive letters and NTFS Alternate Data Streams)
+	if (path.front() == '/' || path.front() == '\\' || path.find(':') != std::string_view::npos)
 	{
 		return true;
 	}
@@ -93,6 +116,12 @@ inline bool IsUnsafeGamePath(std::string_view path)
 			: path.substr(pos, next - pos);
 
 		if (segment == "..")
+		{
+			return true;
+		}
+
+		// Reject trailing dots or spaces that Windows Win32 path normalization silently strips
+		if (!segment.empty() && (segment.back() == '.' || segment.back() == ' '))
 		{
 			return true;
 		}
