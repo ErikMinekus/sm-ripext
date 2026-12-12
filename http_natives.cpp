@@ -114,14 +114,34 @@ static bool IsValidHeaderValue(const char *value)
 	return true;
 }
 
+// Reject empty URLs or URLs containing ASCII control characters (CR, LF, TAB, NUL, etc.)
+static bool IsValidURL(const char *url)
+{
+	if (url == nullptr || url[0] == '\0')
+	{
+		return false;
+	}
+
+	for (const char *p = url; *p != '\0'; ++p)
+	{
+		unsigned char ch = static_cast<unsigned char>(*p);
+		if (ch <= 0x1F || ch == 0x7F)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
 static cell_t CreateClient(IPluginContext *pContext, const cell_t *params)
 {
 	char *baseURL;
 	pContext->LocalToString(params[1], &baseURL);
 
-	if (baseURL[0] == '\0')
+	if (!IsValidURL(baseURL))
 	{
-		pContext->ThrowNativeError("Base URL cannot be empty.");
+		pContext->ThrowNativeError("Invalid or empty base URL.");
 		return BAD_HANDLE;
 	}
 
@@ -560,9 +580,9 @@ static cell_t CreateRequest(IPluginContext *pContext, const cell_t *params)
 	char *url;
 	pContext->LocalToString(params[1], &url);
 
-	if (url[0] == '\0')
+	if (!IsValidURL(url))
 	{
-		pContext->ThrowNativeError("URL cannot be empty.");
+		pContext->ThrowNativeError("Invalid or empty URL.");
 		return BAD_HANDLE;
 	}
 

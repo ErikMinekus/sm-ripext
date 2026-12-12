@@ -65,7 +65,7 @@ public:
 	void SetTimeout(int timeout);
 
 private:
-	const std::string url;
+	std::string url;
 	std::string query;
 	std::string formData;
 	HTTPHeaderMap headers;
