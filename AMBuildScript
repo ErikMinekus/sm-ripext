@@ -215,6 +215,7 @@ class ExtensionConfig(object):
     ]
     cxx.cflags += [
       '/W3',
+      '/GS',
     ]
     cxx.cxxflags += [
       '/std:c++17',
@@ -223,6 +224,8 @@ class ExtensionConfig(object):
       '/TP',
     ]
     cxx.linkflags += [
+      '/DYNAMICBASE',
+      '/NXCOMPAT',
       'kernel32.lib',
       'user32.lib',
       'gdi32.lib',
@@ -250,7 +253,15 @@ class ExtensionConfig(object):
 
   def configure_linux(self, cxx):
     cxx.defines += ['_LINUX', 'POSIX']
-    cxx.linkflags += ['-Wl,--exclude-libs,ALL', '-lm']
+    cxx.cflags += ['-fstack-protector-strong']
+    if builder.options.opt == '1':
+      cxx.defines += ['_FORTIFY_SOURCE=2']
+    cxx.linkflags += [
+      '-Wl,--exclude-libs,ALL',
+      '-Wl,-z,relro,-z,now',
+      '-Wl,-z,noexecstack',
+      '-lm',
+    ]
     if cxx.family == 'gcc':
       cxx.linkflags += ['-static-libgcc']
     elif cxx.family == 'clang':
