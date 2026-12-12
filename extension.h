@@ -31,6 +31,7 @@
 #include <string_view>
 #include <uv.h>
 #include "smsdk_ext.h"
+#include <filesystem>
 
 // Use C++17 constexpr constants instead of preprocessor macros
 constexpr char SM_RIPEXT_CA_BUNDLE_PATH[] = "configs/ripext/ca-bundle.crt";
@@ -134,6 +135,72 @@ inline bool IsUnsafeGamePath(std::string_view path)
 	}
 
 	return false;
+}
+
+// Resolve a relative game path via weakly_canonical() and verify it stays strictly within the game root
+// (blocking symlink escapes in addition to lexical '..' traversal)
+inline bool ResolveSafeGamePath(std::string_view relativePath, char *outPath, size_t outSize)
+{
+	if (IsUnsafeGamePath(relativePath) || outPath == nullptr || outSize == 0)
+	{
+		return false;
+	}
+
+	char gameRootRaw[PLATFORM_MAX_PATH];
+	smutils->BuildPath(Path_Game, gameRootRaw, sizeof(gameRootRaw), "");
+
+	char candidateRaw[PLATFORM_MAX_PATH];
+	smutils->BuildPath(Path_Game, candidateRaw, sizeof(candidateRaw), "%.*s",
+		static_cast<int>(relativePath.size()), relativePath.data());
+
+	std::error_code ec;
+	std::filesystem::path canonicalRoot = std::filesystem::weakly_canonical(gameRootRaw, ec);
+	if (ec)
+	{
+		return false;
+	}
+	canonicalRoot = canonicalRoot.lexically_normal();
+	if (canonicalRoot.filename() == ".")
+	{
+		canonicalRoot = canonicalRoot.parent_path();
+	}
+
+	std::filesystem::path canonicalTarget = std::filesystem::weakly_canonical(candidateRaw, ec);
+	if (ec)
+	{
+		return false;
+	}
+	canonicalTarget = canonicalTarget.lexically_normal();
+
+	// Ensure canonicalTarget is strictly beneath canonicalRoot (matching at path-component boundaries)
+	auto rootIt = canonicalRoot.begin();
+	auto targetIt = canonicalTarget.begin();
+	for (; rootIt != canonicalRoot.end(); ++rootIt, ++targetIt)
+	{
+		if (rootIt->empty())
+		{
+			continue;
+		}
+		if (targetIt == canonicalTarget.end() || *rootIt != *targetIt)
+		{
+			return false;
+		}
+	}
+
+	// Reject paths that resolve to the game root directory itself
+	if (targetIt == canonicalTarget.end() || targetIt->empty())
+	{
+		return false;
+	}
+
+	std::string resolvedStr = canonicalTarget.string();
+	if (resolvedStr.size() >= outSize)
+	{
+		return false;
+	}
+
+	memcpy(outPath, resolvedStr.c_str(), resolvedStr.size() + 1);
+	return true;
 }
 
 class IHTTPContext

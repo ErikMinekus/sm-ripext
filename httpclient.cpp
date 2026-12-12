@@ -163,6 +163,12 @@ void HTTPClient::UploadFile(const char *endpoint, const char *path, IPluginFunct
 
 void HTTPClient::SetHeader(const char *name, const char *value)
 {
+	HTTPHeaderMap::Result existing = this->headers.find(name);
+	if (existing.found())
+	{
+		SecureClearString(existing->value);
+	}
+
 	std::string vstr(value);
 	this->headers.replace(name, std::move(vstr));
 }

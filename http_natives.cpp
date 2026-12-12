@@ -134,6 +134,26 @@ static bool IsValidURL(const char *url)
 	return true;
 }
 
+// Check whether a URL or relative endpoint contains ASCII control characters (0x00-0x1F, 0x7F)
+static bool HasURLControlChars(const char *str)
+{
+	if (str == nullptr)
+	{
+		return true;
+	}
+
+	for (const char *p = str; *p != '\0'; ++p)
+	{
+		unsigned char ch = static_cast<unsigned char>(*p);
+		if (ch <= 0x1F || ch == 0x7F)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
 static cell_t CreateClient(IPluginContext *pContext, const cell_t *params)
 {
 	char *baseURL;
@@ -206,6 +226,10 @@ static cell_t GetRequest(IPluginContext *pContext, const cell_t *params)
 
 	char *endpoint;
 	pContext->LocalToString(params[2], &endpoint);
+	if (HasURLControlChars(endpoint))
+	{
+		return pContext->ThrowNativeError("Invalid endpoint URL.");
+	}
 
 	IPluginFunction *callback = pContext->GetFunctionById(params[3]);
 	if (callback == nullptr)
@@ -234,6 +258,10 @@ static cell_t PostRequest(IPluginContext *pContext, const cell_t *params)
 
 	char *endpoint;
 	pContext->LocalToString(params[2], &endpoint);
+	if (HasURLControlChars(endpoint))
+	{
+		return pContext->ThrowNativeError("Invalid endpoint URL.");
+	}
 
 	json_t *data;
 	Handle_t hndlData = static_cast<Handle_t>(params[3]);
@@ -269,6 +297,10 @@ static cell_t PutRequest(IPluginContext *pContext, const cell_t *params)
 
 	char *endpoint;
 	pContext->LocalToString(params[2], &endpoint);
+	if (HasURLControlChars(endpoint))
+	{
+		return pContext->ThrowNativeError("Invalid endpoint URL.");
+	}
 
 	json_t *data;
 	Handle_t hndlData = static_cast<Handle_t>(params[3]);
@@ -304,6 +336,10 @@ static cell_t PatchRequest(IPluginContext *pContext, const cell_t *params)
 
 	char *endpoint;
 	pContext->LocalToString(params[2], &endpoint);
+	if (HasURLControlChars(endpoint))
+	{
+		return pContext->ThrowNativeError("Invalid endpoint URL.");
+	}
 
 	json_t *data;
 	Handle_t hndlData = static_cast<Handle_t>(params[3]);
@@ -339,6 +375,10 @@ static cell_t DeleteRequest(IPluginContext *pContext, const cell_t *params)
 
 	char *endpoint;
 	pContext->LocalToString(params[2], &endpoint);
+	if (HasURLControlChars(endpoint))
+	{
+		return pContext->ThrowNativeError("Invalid endpoint URL.");
+	}
 
 	IPluginFunction *callback = pContext->GetFunctionById(params[3]);
 	if (callback == nullptr)
@@ -367,6 +407,10 @@ static cell_t DownloadFile(IPluginContext *pContext, const cell_t *params)
 
 	char *endpoint;
 	pContext->LocalToString(params[2], &endpoint);
+	if (HasURLControlChars(endpoint))
+	{
+		return pContext->ThrowNativeError("Invalid endpoint URL.");
+	}
 
 	char *path;
 	pContext->LocalToString(params[3], &path);
@@ -398,6 +442,10 @@ static cell_t UploadFile(IPluginContext *pContext, const cell_t *params)
 
 	char *endpoint;
 	pContext->LocalToString(params[2], &endpoint);
+	if (HasURLControlChars(endpoint))
+	{
+		return pContext->ThrowNativeError("Invalid endpoint URL.");
+	}
 
 	char *path;
 	pContext->LocalToString(params[3], &path);
@@ -676,9 +724,17 @@ static cell_t SetRequestBasicAuth(IPluginContext *pContext, const cell_t *params
 
 	char *username;
 	pContext->LocalToString(params[2], &username);
+	if (username == nullptr || strchr(username, ':') != nullptr || HasURLControlChars(username))
+	{
+		return pContext->ThrowNativeError("Invalid Basic Auth username.");
+	}
 
 	char *password;
 	pContext->LocalToString(params[3], &password);
+	if (password == nullptr || HasURLControlChars(password))
+	{
+		return pContext->ThrowNativeError("Invalid Basic Auth password.");
+	}
 
 	request->SetBasicAuth(username, password);
 

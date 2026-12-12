@@ -979,14 +979,12 @@ static cell_t FromFile(IPluginContext *pContext, const cell_t *params)
 	char *path;
 	pContext->LocalToString(params[1], &path);
 
-	if (IsUnsafeGamePath(path))
+	char realpath[PLATFORM_MAX_PATH];
+	if (!ResolveSafeGamePath(path, realpath, sizeof(realpath)))
 	{
 		pContext->ThrowNativeError("Rejected unsafe file path: %s", path);
 		return BAD_HANDLE;
 	}
-
-	char realpath[PLATFORM_MAX_PATH];
-	smutils->BuildPath(Path_Game, realpath, sizeof(realpath), "%s", path);
 
 	size_t flags = static_cast<size_t>(params[2]);
 
@@ -1046,13 +1044,11 @@ static cell_t ToFile(IPluginContext *pContext, const cell_t *params)
 	char *path;
 	pContext->LocalToString(params[2], &path);
 
-	if (IsUnsafeGamePath(path))
+	char realpath[PLATFORM_MAX_PATH];
+	if (!ResolveSafeGamePath(path, realpath, sizeof(realpath)))
 	{
 		return pContext->ThrowNativeError("Rejected unsafe file path: %s", path);
 	}
-
-	char realpath[PLATFORM_MAX_PATH];
-	smutils->BuildPath(Path_Game, realpath, sizeof(realpath), "%s", path);
 
 	// params[2] is path and params[3] is flags
 	size_t flags = static_cast<size_t>(params[3]);

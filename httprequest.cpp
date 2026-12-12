@@ -164,6 +164,12 @@ struct curl_slist *HTTPRequest::BuildHeaders()
 
 void HTTPRequest::SetHeader(const char *name, const char *value)
 {
+	HTTPHeaderMap::Result existing = headers.find(name);
+	if (existing.found())
+	{
+		SecureClearString(existing->value);
+	}
+
 	std::string vstr(value);
 	headers.replace(name, std::move(vstr));
 }
@@ -185,6 +191,7 @@ const std::string &HTTPRequest::GetPassword() const
 
 void HTTPRequest::SetBasicAuth(const char *username, const char *password)
 {
+	SecureClearString(this->username);
 	SecureClearString(this->password);
 	this->useBasicAuth = true;
 	this->username = username;
