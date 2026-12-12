@@ -945,7 +945,7 @@ static cell_t ClearArray(IPluginContext *pContext, const cell_t *params)
 	return (json_array_clear(object) == 0);
 }
 
-static cell_t FromString(IPluginContext *pContext, const cell_t *params)
+static cell_t ObjectFromString(IPluginContext *pContext, const cell_t *params)
 {
 	char *buffer;
 	pContext->LocalToString(params[1], &buffer);
@@ -957,6 +957,13 @@ static cell_t FromString(IPluginContext *pContext, const cell_t *params)
 	if (object == nullptr)
 	{
 		pContext->ThrowNativeError("Invalid JSON in line %d, column %d: %s", error.line, error.column, error.text);
+		return BAD_HANDLE;
+	}
+
+	if (!json_is_object(object))
+	{
+		json_decref(object);
+		pContext->ThrowNativeError("JSON root value is not an object.");
 		return BAD_HANDLE;
 	}
 
@@ -974,7 +981,7 @@ static cell_t FromString(IPluginContext *pContext, const cell_t *params)
 	return hndlObject;
 }
 
-static cell_t FromFile(IPluginContext *pContext, const cell_t *params)
+static cell_t ObjectFromFile(IPluginContext *pContext, const cell_t *params)
 {
 	char *path;
 	pContext->LocalToString(params[1], &path);
@@ -996,6 +1003,13 @@ static cell_t FromFile(IPluginContext *pContext, const cell_t *params)
 		return BAD_HANDLE;
 	}
 
+	if (!json_is_object(object))
+	{
+		json_decref(object);
+		pContext->ThrowNativeError("JSON root value is not an object.");
+		return BAD_HANDLE;
+	}
+
 	HandleError err;
 	HandleSecurity sec(pContext->GetIdentity(), myself->GetIdentity());
 	Handle_t hndlObject = handlesys->CreateHandleEx(htJSON, object, &sec, nullptr, &err);
@@ -1008,6 +1022,85 @@ static cell_t FromFile(IPluginContext *pContext, const cell_t *params)
 	}
 
 	return hndlObject;
+}
+
+static cell_t ArrayFromString(IPluginContext *pContext, const cell_t *params)
+{
+	char *buffer;
+	pContext->LocalToString(params[1], &buffer);
+
+	size_t flags = static_cast<size_t>(params[2]);
+
+	json_error_t error;
+	json_t *array = json_loads(buffer, flags, &error);
+	if (array == nullptr)
+	{
+		pContext->ThrowNativeError("Invalid JSON in line %d, column %d: %s", error.line, error.column, error.text);
+		return BAD_HANDLE;
+	}
+
+	if (!json_is_array(array))
+	{
+		json_decref(array);
+		pContext->ThrowNativeError("JSON root value is not an array.");
+		return BAD_HANDLE;
+	}
+
+	HandleError err;
+	HandleSecurity sec(pContext->GetIdentity(), myself->GetIdentity());
+	Handle_t hndlArray = handlesys->CreateHandleEx(htJSON, array, &sec, nullptr, &err);
+	if (hndlArray == BAD_HANDLE)
+	{
+		json_decref(array);
+
+		pContext->ThrowNativeError("Could not create array handle (error %d)", err);
+		return BAD_HANDLE;
+	}
+
+	return hndlArray;
+}
+
+static cell_t ArrayFromFile(IPluginContext *pContext, const cell_t *params)
+{
+	char *path;
+	pContext->LocalToString(params[1], &path);
+
+	char realpath[PLATFORM_MAX_PATH];
+	if (!ResolveSafeGamePath(path, realpath, sizeof(realpath)))
+	{
+		pContext->ThrowNativeError("Rejected unsafe file path: %s", path);
+		return BAD_HANDLE;
+	}
+
+	size_t flags = static_cast<size_t>(params[2]);
+
+	json_error_t error;
+	json_t *array = json_load_file(realpath, flags, &error);
+	if (array == nullptr)
+	{
+		pContext->ThrowNativeError("Invalid JSON in line %d, column %d: %s", error.line, error.column, error.text);
+		return BAD_HANDLE;
+	}
+
+	if (!json_is_array(array))
+	{
+		json_decref(array);
+		pContext->ThrowNativeError("JSON root value is not an array.");
+		return BAD_HANDLE;
+	}
+
+	HandleError err;
+	HandleSecurity sec(pContext->GetIdentity(), myself->GetIdentity());
+	Handle_t hndlArray = handlesys->CreateHandleEx(htJSON, array, &sec, nullptr, &err);
+	if (hndlArray == BAD_HANDLE)
+	{
+		json_decref(array);
+
+		pContext->ThrowNativeError("Could not create array handle (error %d)", err);
+		return BAD_HANDLE;
+	}
+
+	return hndlArray;
 }
 
 static cell_t ToString(IPluginContext *pContext, const cell_t *params)
@@ -1109,11 +1202,11 @@ const sp_nativeinfo_t json_natives[] =
 	{"JSONArray.Remove",				RemoveFromArray},
 	{"JSONArray.Clear",					ClearArray},
 
-	// Decoding
-	{"JSONObject.FromString",			FromString},
-	{"JSONObject.FromFile",				FromFile},
-	{"JSONArray.FromString",			FromString},
-	{"JSONArray.FromFile",				FromFile},
+		// Decoding
+	{"JSONObject.FromString",			ObjectFromString},
+	{"JSONObject.FromFile",				ObjectFromFile},
+	{"JSONArray.FromString",			ArrayFromString},
+	{"JSONArray.FromFile",				ArrayFromFile},
 
 	// Encoding
 	{"JSON.ToString",					ToString},

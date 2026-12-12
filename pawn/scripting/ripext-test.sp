@@ -90,15 +90,27 @@ public void OnPluginStart()
 
 void OnHTTPResponse(HTTPResponse response, any value)
 {
+    int index = view_as<int>(value);
+    if (index < 0 || index >= sizeof(sHTTPTags)) {
+        PrintToServer("[ERR] Invalid callback tag index: %d", index);
+        return;
+    }
+
     if (response.Status != HTTPStatus_OK) {
-        PrintToServer("[ERR] %s Status: %d", sHTTPTags[value], response.Status);
+        PrintToServer("[ERR] %s Status: %d", sHTTPTags[index], response.Status);
+        return;
+    }
+
+    JSON data = response.Data;
+    if (data == null) {
+        PrintToServer("[ERR] %s Empty JSON response", sHTTPTags[index]);
         return;
     }
 
     char sData[1024];
-    response.Data.ToString(sData, sizeof(sData), JSON_INDENT(4));
+    data.ToString(sData, sizeof(sData), JSON_INDENT(4));
 
-    PrintToServer("[OK] %s Response:\n%s", sHTTPTags[value], sData);
+    PrintToServer("[OK] %s Response:\n%s", sHTTPTags[index], sData);
 }
 
 void OnImageDownloaded(HTTPStatus status, any value)
